@@ -1,11 +1,12 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
-import { RootState } from '../store';
+import { RootState } from '../index';
 
 interface User {
   id: number;
   email: string;
   full_name: string;
+  is_active: boolean;
 }
 
 interface AuthState {
@@ -15,6 +16,21 @@ interface AuthState {
   error: string | null;
 }
 
+interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+interface RegisterCredentials extends LoginCredentials {
+  fullName: string;
+}
+
+interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
 const initialState: AuthState = {
   user: null,
   token: localStorage.getItem('token'),
@@ -22,30 +38,42 @@ const initialState: AuthState = {
   error: null,
 };
 
-export const login = createAsyncThunk(
+export const login = createAsyncThunk<AuthResponse, LoginCredentials>(
   'auth/login',
-  async (credentials: { email: string; password: string }, { rejectWithValue }) => {
+  async (credentials, { rejectWithValue }) => {
     try {
-      const response = await axios.post('/api/v1/auth/login', credentials);
-      const { access_token, user } = response.data;
-      localStorage.setItem('token', access_token);
-      return { token: access_token, user };
+      const response = await axios.post<AuthResponse>(
+        `${process.env.REACT_APP_API_URL}/api/v1/auth/login`,
+        credentials
+      );
+      localStorage.setItem('token', response.data.access_token);
+      return response.data;
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.detail || 'Login failed');
+      return rejectWithValue(
+        error.response?.data?.detail || 'An error occurred during login'
+      );
     }
   }
 );
 
-export const register = createAsyncThunk(
+export const register = createAsyncThunk<AuthResponse, RegisterCredentials>(
   'auth/register',
-  async (userData: { email: string; password: string; full_name: string }, { rejectWithValue }) => {
+  async (credentials, { rejectWithValue }) => {
     try {
-      const response = await axios.post('/api/v1/auth/register', userData);
-      const { access_token, user } = response.data;
-      localStorage.setItem('token', access_token);
-      return { token: access_token, user };
+      const response = await axios.post<AuthResponse>(
+        `${process.env.REACT_APP_API_URL}/api/v1/auth/register`,
+        {
+          email: credentials.email,
+          password: credentials.password,
+          full_name: credentials.fullName,
+        }
+      );
+      localStorage.setItem('token', response.data.access_token);
+      return response.data;
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.detail || 'Registration failed');
+      return rejectWithValue(
+        error.response?.data?.detail || 'An error occurred during registration'
+      );
     }
   }
 );
@@ -75,6 +103,7 @@ const authSlice = createSlice({
     logout: (state) => {
       state.user = null;
       state.token = null;
+      state.error = null;
       localStorage.removeItem('token');
     },
     clearError: (state) => {
@@ -88,10 +117,10 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(login.fulfilled, (state, action) => {
+      .addCase(login.fulfilled, (state, action: PayloadAction<AuthResponse>) => {
         state.loading = false;
         state.user = action.payload.user;
-        state.token = action.payload.token;
+        state.token = action.payload.access_token;
       })
       .addCase(login.rejected, (state, action) => {
         state.loading = false;
@@ -102,10 +131,10 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(register.fulfilled, (state, action) => {
+      .addCase(register.fulfilled, (state, action: PayloadAction<AuthResponse>) => {
         state.loading = false;
         state.user = action.payload.user;
-        state.token = action.payload.token;
+        state.token = action.payload.access_token;
       })
       .addCase(register.rejected, (state, action) => {
         state.loading = false;

@@ -1,17 +1,15 @@
 import { configureStore } from '@reduxjs/toolkit';
-import predictionReducer from './slices/predictionSlice';
 import authReducer from './slices/authSlice';
+import predictionReducer from './slices/predictionSlice';
 
-export const store = configureStore({
+const store = configureStore({
   reducer: {
-    prediction: predictionReducer,
     auth: authReducer,
+    prediction: predictionReducer,
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({
-      serializableCheck: false,
-    }),
 });
 
 export type RootState = ReturnType<typeof store.getState>;
-export type AppDispatch = typeof store.dispatch; 
+export type AppDispatch = typeof store.dispatch;
+
+export default store; 

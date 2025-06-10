@@ -1,27 +1,42 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
-import { RootState } from '../store';
+import { RootState } from '../index';
 
-interface PredictionState {
-  prediction: any | null;
-  loading: boolean;
-  error: string | null;
+// Define the prediction payload type (adjust as needed)
+export interface PredictionPayload {
+  // Example fields (update as per your backend API)
+  latitude: number;
+  longitude: number;
+  // (add other fields as required)
 }
 
-const initialState: PredictionState = {
-  prediction: null,
-  loading: false,
-  error: null,
-};
+// Define the prediction response type (adjust as needed)
+export interface PredictionResponse {
+  prediction: number;
+  risk_level: string;
+  fatality_probability: number;
+  confidence_score: number;
+  // (add other fields as required)
+}
 
-export const createPrediction = createAsyncThunk(
+// Define the prediction state slice
+export interface PredictionState {
+  loading: boolean;
+  error: string | null;
+  prediction: PredictionResponse | null;
+}
+
+const initialState: PredictionState = { loading: false, error: null, prediction: null };
+
+// Async thunk to create a prediction (adjust the endpoint as needed)
+export const createPrediction = createAsyncThunk<PredictionResponse, PredictionPayload, { rejectValue: string }>(
   'prediction/create',
-  async (predictionData: any, { rejectWithValue }) => {
+  async (payload, { rejectWithValue }) => {
     try {
-      const response = await axios.post('/api/v1/predictions', predictionData);
-      return response.data;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.detail || 'Failed to create prediction');
+      const { data } = await axios.post<PredictionResponse>('/api/predictions', payload);
+      return data;
+    } catch (err) {
+      return rejectWithValue((err as Error).message);
     }
   }
 );
@@ -29,33 +44,17 @@ export const createPrediction = createAsyncThunk(
 const predictionSlice = createSlice({
   name: 'prediction',
   initialState,
-  reducers: {
-    clearPrediction: (state) => {
-      state.prediction = null;
-      state.error = null;
-    },
-  },
-  extraReducers: (builder) => {
+  reducers: {},
+  extraReducers (builder) {
     builder
-      .addCase(createPrediction.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(createPrediction.fulfilled, (state, action) => {
-        state.loading = false;
-        state.prediction = action.payload;
-      })
-      .addCase(createPrediction.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload as string;
-      });
-  },
+      .addCase(createPrediction.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(createPrediction.fulfilled, (state, action: PayloadAction<PredictionResponse>) => { state.loading = false; state.prediction = action.payload; })
+      .addCase(createPrediction.rejected, (state, action) => { state.loading = false; state.error = action.payload ?? 'An error occurred'; });
+  }
 });
 
-export const { clearPrediction } = predictionSlice.actions;
+export default predictionSlice.reducer;
 
 export const selectPrediction = (state: RootState) => state.prediction.prediction;
 export const selectPredictionLoading = (state: RootState) => state.prediction.loading;
-export const selectPredictionError = (state: RootState) => state.prediction.error;
-
-export default predictionSlice.reducer; 
+export const selectPredictionError = (state: RootState) => state.prediction.error; 

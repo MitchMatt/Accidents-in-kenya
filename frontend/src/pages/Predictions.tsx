@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Box,
   Card,
@@ -17,7 +17,9 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useDispatch, useSelector } from 'react-redux';
 import { createPrediction } from '../store/slices/predictionSlice';
-import { RootState } from '../store';
+import { RootState } from '../store/index';
+import L from 'leaflet';
+import { useMapEvent } from 'react-leaflet';
 
 const validationSchema = yup.object({
   location: yup.string().required('Location is required'),
@@ -36,6 +38,11 @@ const validationSchema = yup.object({
   road_conditions: yup.string().required('Road conditions are required'),
   vehicle_type: yup.string().required('Vehicle type is required'),
 });
+
+function MapClickHandler({ onClick }: { onClick: (e: any) => void }) {
+  useMapEvent('click', onClick);
+  return null;
+}
 
 const Predictions: React.FC = () => {
   const [mapPosition, setMapPosition] = useState<[number, number]>([-0.0236, 37.9062]); // Kenya center
@@ -56,9 +63,11 @@ const Predictions: React.FC = () => {
     },
     validationSchema,
     onSubmit: (values) => {
-      dispatch(createPrediction(values));
+      dispatch(createPrediction(values) as any);
     },
   });
+
+  const mapRef = useRef<L.Map>(null);
 
   const handleMapClick = (e: any) => {
     const { lat, lng } = e.latlng;
@@ -66,6 +75,14 @@ const Predictions: React.FC = () => {
     formik.setFieldValue('latitude', lat);
     formik.setFieldValue('longitude', lng);
   };
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) {
+      map.on('click', handleMapClick);
+    }
+    return () => { if (map) { map.off('click', handleMapClick); } };
+  }, [handleMapClick]);
 
   return (
     <Box>
@@ -100,8 +117,8 @@ const Predictions: React.FC = () => {
                         center={mapPosition}
                         zoom={6}
                         style={{ height: '100%', width: '100%' }}
-                        onClick={handleMapClick}
                       >
+                        <MapClickHandler onClick={handleMapClick} />
                         <TileLayer
                           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
