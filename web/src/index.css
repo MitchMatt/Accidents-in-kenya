@@ -1,0 +1,139 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Design tokens — roles, not raw colours. Light and dark are each chosen, not flipped. */
+@theme {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-3: var(--text-tertiary);
+  --color-accent: var(--series-1);
+  --color-risk: var(--risk);
+  --color-good: var(--good);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f4f3ef;
+  --surface-1: #ffffff;
+  --surface-2: #f0efea;
+  --line: #e4e2dc;
+  --grid: #ecebe6;
+  --text-primary: #191919;
+  --text-secondary: #5f5f5f;
+  --text-tertiary: #8a8a8a;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --risk: #dc3c3d;
+  --good: #008a17;
+  --div-neg: #2370cd;
+  --div-pos: #dc3c3d;
+  --div-mid: #efefef;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c0e11;
+  --surface-1: #15181d;
+  --surface-2: #1c2026;
+  --line: #262b33;
+  --grid: #22272e;
+  --text-primary: #efefef;
+  --text-secondary: #a3a9b1;
+  --text-tertiary: #6f7680;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --risk: #eb6263;
+  --good: #0aac23;
+  --div-neg: #338ced;
+  --div-pos: #eb6263;
+  --div-mid: #383838;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+/* Dual-thumb range: two native inputs stacked, only the thumbs take pointer events. */
+.dual-range {
+  position: relative;
+  height: 1.5rem;
+}
+.dual-range input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+.dual-range input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  border: 2px solid var(--series-1);
+  cursor: grab;
+  margin-top: -6px;
+}
+.dual-range input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  border: 2px solid var(--series-1);
+  cursor: grab;
+}
+.dual-range input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}
+.maplibregl-ctrl-group {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line);
+}
+[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in {
+    animation: fade-in 0.5s ease both;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

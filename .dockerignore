@@ -1,0 +1,10 @@
+.git
+.venv
+**/node_modules
+web/dist
+artifacts
+docs
+notebooks
+frontend
+**/__pycache__
+.DS_Store
