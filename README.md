@@ -1,112 +1,151 @@
-# Accidents in Kenya - Road Accidents Fatality Prediction
+# Kenya Crash Risk Atlas
 
+**Where, when and why Kenyan road crashes turn fatal** — an interactive map, an honest model, and an API that scores new crash reports and explains its reasoning.
 
-### Group Members
-1. Mitch Mathiu
-2. Deborah Okeyo
-3. Michael Omondi
-4. Faith Wanjala
+Built on 31,064 crowdsourced [Ma3Route](https://www.ma3route.com/) crash reports from the Nairobi metropolitan region (2012–2023), published via the World Bank Microdata Library.
 
+| | |
+|---|---|
+| **Dashboard** | Hexbin map (MapLibre + deck.gl) with year / hour / keyword filters, 500 m hotspot rankings, day×hour heatmap, relative-risk charts, model diagnostics. Dark & light themes. |
+| **Model** | Soft-voting ensemble (gradient boosting + random forest + logistic regression) on leak-free features, trained on 2012–2020 and evaluated on 2021–2023. |
+| **API** | FastAPI service: `POST /api/v1/predict` returns a probability, percentile, risk band and an **exact Shapley explanation** over the six inputs. |
 
+---
 
-![thika road road accidents](https://github.com/user-attachments/assets/1805f294-1858-45fc-8e24-0daf2505bead)
+## What the data says
 
+- **7.4%** of crash reports mention a fatality.
+- **Pedestrian** crashes are **4.3×** more likely to be fatal (28.6% vs 6.7%). **Motorcycle / boda boda** crashes: **2.4×**. Matatu: 1.5×.
+- **Night** (21:00–05:00) reports are **1.6×** as likely to be fatal as daytime ones — volume peaks at the morning commute, deaths peak after dark.
+- **The crowd is a signal.** A crash reported by one person is fatal 6% of the time; one reported by ten or more people, 33%.
+- **Busy ≠ deadly.** The highest-volume cells are central Nairobi junctions with near-average fatal share; the deadliest (after statistical shrinkage) are mostly on the edges — near Ruiru, Karen and Langata, and on the far approaches toward Murang'a, Ngong and Machakos.
+- **Rain season makes no measurable difference** to the fatal share.
 
+## The model, honestly
 
+| Model (tested on 2021–2023) | ROC-AUC | PR-AUC | Fatal crashes caught in top-10% riskiest |
+|---|---|---|---|
+| No skill (base rate) | 0.500 | 0.082 | 13% (≈10% expected) |
+| Logistic regression | 0.639 | 0.173 | 27% |
+| Random forest | 0.660 | 0.178 | 28% |
+| Gradient boosting (tuned) | 0.652 | 0.173 | 26% |
+| **Soft-vote ensemble (deployed)** | **0.658** | **0.179** | **27% (2.7× lift)** |
 
-### Project Overview
-This project analyzes road crashes in Kenya from 2012-2023 and builds a machine learning model to predict the likelihood of fatal outcomes in these crashes. By identifying high-risk factors and patterns, this model can support transportation agencies, public safety departments, and urban planners in developing interventions to reduce road fatalities.
+Calibrated (when it says 20%, ~20% are fatal), with bootstrap confidence intervals in [`artifacts/model_card.json`](artifacts/model_card.json).
 
-### Main Objectives
-- **Analyze historical crash data** to uncover patterns associated with fatal accidents.
-- **Train a machine learning model** to predict the likelihood of fatalities in road crashes.
-- **Deploy a web-based tool** for real-time fatality risk prediction, enabling users to enter crash details and receive a risk assessment.
+### Why the 2024 version scored 100% — and why that was wrong
 
-### Specific Objectives
-- Identify critical factors that influence fatality risks (e.g., location, time, weather).
-- Provide insights to guide road safety campaigns, infrastructure improvements, and policy-making.
+The [original notebook](notebooks/legacy/Accidents_2024.ipynb) reported **1.00** accuracy, precision, recall and ROC-AUC for every model. That was target leakage, not skill:
 
-### Business Understanding
-Road traffic accidents in Kenya contribute significantly to public health and safety challenges due to high fatality rates. Reducing these fatalities requires identifying factors that heighten death risks in crashes. This project leverages historical crash data to develop a model capable of estimating fatality probabilities, which can inform targeted safety measures.
+1. **`severity_index = fatal + pedestrian`** — the label was summed into a feature. On its own it scores ROC-AUC 0.99.
+2. **`fatality_mention_ratio`** — the mean of the label by time of day, fed back as a predictor.
+3. **SMOTE before the train/test split** — synthetic test rows were interpolated from training rows.
+4. **IQR "outlier" removal on `n_crash_reports`** deleted every multi-report crash (Q1 = Q3 = 1) — throwing away the strongest real signal.
 
-### Data Understanding
-The dataset used in this project includes crash data from Kenya (2012-2023) and is sourced from the **World Bank microdata platform**. Key features in the dataset:
+The rebuild reproduces the leak in `legacy_leakage_audit()` so the claim is checkable, then fixes all four: only inputs knowable when a report arrives, neighbourhood statistics computed **out-of-fold**, a **temporal** hold-out, class imbalance handled by probability ranking rather than synthetic rows, and a test (`test_spatial_prior_is_out_of_fold`) that fails if a crash can ever see its own label.
 
-- **Crash Date and Time**: Includes the time of day and date of each crash.
-- **Location**: Geographic details like latitude, longitude, and road name.
-- **Crash Description Keywords**: Descriptors indicating crash details, such as "fatality," "pedestrian," or "motorcycle."
-- **Weather and Road Conditions**: Environmental context, including road wetness, fog, or traffic levels.
-- **Crash Outcome**: Binary indicator marking whether the crash was fatal or non-fatal.
+## Architecture
 
-### Exploratory Data Analysis
-- **Univariate Analysis**: Initial analysis of each feature to understand distributions.
+```mermaid
+flowchart LR
+  raw[(Ma3Route CSV<br/>31k reports)] --> data[data.py<br/>load + validate]
+  data --> feat[features.py<br/>time · place · keywords<br/>out-of-fold spatial prior]
+  feat --> model[model.py<br/>tune · compare · temporal test<br/>leakage audit]
+  model --> art[(model.joblib<br/>model_card.json)]
+  data --> ins[insights.py<br/>stats · 500 m hotspots · points]
+  art --> api[FastAPI<br/>/predict + Shapley]
+  ins --> json[(web/public/data/*.json)]
+  json --> web[React 19 + deck.gl<br/>dashboard]
+  api <--> web
+```
 
+## Quick start
 
-![image](https://github.com/user-attachments/assets/25f4e17e-470c-428d-b330-97b79a90af2e)
+Requires [uv](https://docs.astral.sh/uv/) and Node 22+.
 
-- **Bivariate Analysis**: Feature coorelation Heatmap
+```bash
+uv sync                      # Python 3.13 env + deps
+uv run kc all                # train (~3 min) + export dashboard data
+uv run pytest                # 14 tests
 
-![image](https://github.com/user-attachments/assets/7cc3d71d-6f31-4cc0-8c6b-92e4ff88c3e8)
+cd web && npm ci && npm run build && cd ..
+uv run kc serve              # API + dashboard on http://127.0.0.1:8000
+```
 
-- **Geospatial Analysis**: Crash Desity Heatmap
+For frontend development with hot reload, run `uv run kc serve` in one terminal and `npm run dev` in `web/` in another — Vite proxies `/api` to the Python service.
 
-![image](https://github.com/user-attachments/assets/53f0940a-dc8c-4d21-9098-48ec6e1058ab)
+Or as a single container:
 
+```bash
+docker build -t kenya-crash-risk .
+docker run -p 8000:8000 kenya-crash-risk
+```
 
-- **Multivariate Analysis**: Multivariate Analysis
+## API
 
-![image](https://github.com/user-attachments/assets/004d405b-b9bf-431c-be22-ecb17415eec8)
+Interactive docs at `/docs`.
 
--**Feature Impotence**:
+```bash
+curl -s localhost:8000/api/v1/predict -H 'content-type: application/json' -d '{
+  "timestamp": "2023-03-10T23:30:00",
+  "latitude": -1.2187, "longitude": 36.8886,
+  "n_reports": 4, "pedestrian": true
+}'
+```
 
-![image](https://github.com/user-attachments/assets/23616334-298e-4dce-9c50-1fa8d3993aa2)
+```json
+{
+  "probability": 0.540,
+  "percentile": 99,
+  "risk_band": "critical",
+  "relative_risk": 7.35,
+  "explanation": {
+    "baseline": 0.070,
+    "contributions": [
+      { "group": "pedestrian", "label": "Pedestrian involved", "value": 0.284 },
+      { "group": "reports",    "label": "Number of reports",   "value": 0.151 },
+      { "group": "time",       "label": "Time of day & week",  "value": 0.038 },
+      ...
+    ]
+  }
+}
+```
 
+Contributions are exact interventional Shapley values over the six input groups (2⁶ coalitions, one batched forward pass) and sum to `probability − baseline`.
 
+| Endpoint | |
+|---|---|
+| `POST /api/v1/predict` | Score + explain one report |
+| `POST /api/v1/predict/batch` | Score up to 5,000 reports (triage a queue) |
+| `GET /api/v1/hotspots?sort=risk` | 500 m cells by crash count or shrunk fatal rate |
+| `GET /api/v1/stats` | Aggregates behind the dashboard |
+| `GET /api/v1/model` | Model card |
+| `GET /api/health` | Liveness + model version |
 
-- **Target Variable Analysis**: Investigating the proportion and characteristics of fatal vs. non-fatal crashes.
-  
-### Modeling Approach
-- **Model Selection**: Machine learning algorithms such as Logistic Regression, Random Forest, and Decision Trees were tested.
-- **Feature Engineering**: Created additional variables like time-of-day indicators and high-risk zone proximity.
-- **Evaluation Metrics**: Model performance is evaluated using accuracy, precision, recall, and F1-score, with a particular focus on recall to ensure that fatal cases are accurately identified.
+## Project layout
 
-### Web-Based Deployment
-The model is deployed in a web-based interface where users can:
-- Input crash details and receive a real-time prediction on fatality risk.
-- View relevant risk factors and suggestions for preventive actions.
+```
+src/kenya_crashes/   data · features · model · explain · insights · api · cli
+tests/               feature, leakage and API tests
+web/                 Vite + React 19 + TypeScript + Tailwind v4 + deck.gl dashboard
+data/raw/            source CSV
+artifacts/           model_card.json (versioned); model.joblib (rebuilt, git-ignored)
+notebooks/legacy/    the original 2024 notebook, kept for reference
+docs/legacy/         original report, slides and PDFs
+```
 
-### Results
-- **Model Performance**: Details on model accuracy, precision, and recall scores.
-- **Key Predictive Factors**: Insights into which factors most influence the likelihood of a fatal crash, such as crash location, weather conditions, and time of day.
+## Limitations
 
-### Real-World Context
-Kenya has seen multiple tragic road incidents underscoring the need for enhanced road safety. Notable accident sites include:
-- **Kiambu Road**: Frequent accidents, especially near Thindigua.
-- **Nairobi Expressway**: Notable for high-speed incidents.
-- **Londiani, Thika, and Voi Road Crashes**: Known areas with frequent fatalities, often due to high traffic and poor infrastructure.
-  
-  
+- "Fatal" means the **report text mentions a death** — not a police or hospital record. Unmentioned deaths are false negatives in the labels.
+- Coverage is concentrated in **Nairobi and its approach roads**; elsewhere the model extrapolates.
+- No traffic volume, speed, weather or road-geometry data: the model **ranks reports for triage**; it does not explain causes.
+- Ma3Route usage peaked in 2015 and declined after, so recent years have fewer examples.
+- Hotspot place names are approximate, computed from a short list of reference landmarks.
 
-### Future Improvements
-- **Enhanced Feature Engineering**: Incorporating additional variables such as vehicle type or traffic density at crash sites.
-- **Hyperparameter Tuning**: Further tuning of model parameters to improve predictive accuracy.
-- **Real-Time Data Integration**: Potential for integrating real-time data sources, like live traffic or weather updates, to improve prediction accuracy.
+## Data
 
+Ma3Route crowdsourced road crash data, Kenya 2012–2023 — World Bank Microdata Library. Basemap © OpenStreetMap contributors © CARTO.
 
-### Recommendations
-Based on the insights from this project, the following recommendations could help reduce road crash fatalities:
-1. **Implement Speed Control Measures**: Install speed bumps, speed cameras, and radar-based speed checks in high-risk areas.
-2. **Enhanced Road Lighting and Signage**: Improve visibility and provide clear road signage, especially in zones with high pedestrian activity.
-3. **Targeted Awareness Campaigns**: Educate the public on safe driving practices, especially in high-risk areas and during high-risk times (e.g., weekends and late nights).
-4. **Infrastructure Upgrades**: Invest in expanding narrow roads and adding pedestrian crossings and barriers where needed.
-5. **Weather-Responsive Policies**: Implement guidelines for reducing speed limits during adverse weather conditions, like heavy rain or fog.
+## License
 
-### Future Improvements
-- **Enhanced Feature Engineering**: Incorporating additional variables such as vehicle type or traffic density at crash sites.
-- **Hyperparameter Tuning**: Further tuning of model parameters to improve predictive accuracy.
-- **Real-Time Data Integration**: Potential for integrating real-time data sources, like live traffic or weather updates, to improve prediction accuracy.
-
-### Conclusion
-This project demonstrates that machine learning can be a valuable tool in identifying factors that contribute to road crash fatalities. The predictive model developed provides actionable insights that could be instrumental in reducing fatal accidents. By leveraging these insights, transportation agencies, urban planners, and public safety departments can implement targeted interventions, ultimately contributing to a safer road network in Kenya.
-
-
+MIT

@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Model binaries are rebuilt by `kc train`; the model card is versioned.
+artifacts/*
+!artifacts/model_card.json
+
+# Web
+node_modules/
+web/dist/
+web/node_modules/
+
+# OS / editors
+.DS_Store
+*.swp
+.ipynb_checkpoints/
+.vercel/
+
+# Secrets never belong in git
+.env
+.env.*
+*.pem
+*.key
+
+# Claude Code local preview config
+.claude/settings.local.json
+
+# Legacy 2024 stack (removed from git; local leftovers may remain on disk)
+/frontend/
+/backend/

@@ -1,0 +1,47 @@
+[project]
+name = "kenya-crashes"
+version = "2.0.0"
+description = "Leak-free fatality-risk modelling and hotspot analytics for Kenyan road crashes (Ma3Route 2012–2023)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.120",
+    "joblib>=1.4",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "pydantic>=2.9",
+    "scikit-learn>=1.6",
+    "typer>=0.15",
+    "uvicorn[standard]>=0.32",
+]
+
+[project.scripts]
+kc = "kenya_crashes.cli:app"
+
+[dependency-groups]
+dev = ["httpx>=0.28", "mypy>=1.13", "pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["notebooks", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "N", "PL"]
+# RUF001-3: en dashes are intentional in user-facing text. N803/N806: sklearn uses `X`.
+# PLC0415: the CLI imports lazily so `kc --help` stays instant.
+ignore = ["PLR0913", "PLR2004", "RUF001", "RUF002", "RUF003", "N803", "N806", "PLC0415"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
