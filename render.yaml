@@ -1,0 +1,16 @@
+# Render Blueprint: deploys the Kenya Crash Risk Atlas (API + dashboard)
+# from the Dockerfile in this repo. The image trains the model at build time.
+services:
+  - type: web
+    name: kenya-crash-risk-atlas
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # One worker keeps memory within the free plan's 512 MB.
+    dockerCommand: uvicorn kenya_crashes.api:app --host 0.0.0.0 --port 8000 --workers 1
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
