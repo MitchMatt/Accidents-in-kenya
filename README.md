@@ -81,6 +81,12 @@ docker build -t kenya-crash-risk .
 docker run -p 8000:8000 kenya-crash-risk
 ```
 
+### Deploy to Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MitchMatt/Accidents-in-kenya)
+
+`render.yaml` defines a free Docker web service with a `/api/health` check. The image trains the model during the build, so the first deploy takes several minutes. On the free plan the service sleeps when idle and takes about a minute to wake.
+
 ## API
 
 Interactive docs at `/docs`.
